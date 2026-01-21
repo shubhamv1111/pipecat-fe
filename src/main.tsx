@@ -1,4 +1,4 @@
-import { StrictMode, useState } from 'react';
+import { StrictMode, useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { ThemeProvider } from '@pipecat-ai/voice-ui-kit';
@@ -12,10 +12,12 @@ import {
 } from '@pipecat-ai/voice-ui-kit';
 
 import { App } from './components/App';
+import { BackendSelector } from './components/BackendSelector';
 import {
   AVAILABLE_TRANSPORTS,
   DEFAULT_TRANSPORT,
-  TRANSPORT_CONFIG,
+  createTransportConfig,
+  getBackendUrl,
 } from './config';
 import type { TransportType } from './config';
 import './index.css';
@@ -23,8 +25,37 @@ import './index.css';
 export const Main = () => {
   const [transportType, setTransportType] =
     useState<TransportType>(DEFAULT_TRANSPORT);
+  const [showBackendSelector, setShowBackendSelector] = useState(false);
+  const [transportConfig, setTransportConfig] = useState(() => 
+    createTransportConfig(getBackendUrl())
+  );
 
-  const connectParams = TRANSPORT_CONFIG[transportType];
+  // Check if backend URL is already set
+  useEffect(() => {
+    const storedUrl = localStorage.getItem('backendUrl');
+    if (!storedUrl) {
+      // No backend URL selected yet, show the selector
+      setShowBackendSelector(true);
+    }
+  }, []);
+
+  const handleBackendSelect = (url: string) => {
+    setTransportConfig(createTransportConfig(url));
+    setShowBackendSelector(false);
+  };
+
+  // Show backend selector if not configured yet
+  if (showBackendSelector) {
+    return (
+      <ThemeProvider defaultTheme="terminal" disableStorage>
+        <FullScreenContainer>
+          <BackendSelector onSelectBackend={handleBackendSelect} />
+        </FullScreenContainer>
+      </ThemeProvider>
+    );
+  }
+
+  const connectParams = transportConfig[transportType];
 
   return (
     <ThemeProvider defaultTheme="terminal" disableStorage>
@@ -50,6 +81,7 @@ export const Main = () => {
                 transportType={transportType}
                 onTransportChange={setTransportType}
                 availableTransports={AVAILABLE_TRANSPORTS}
+                onChangeBackend={() => setShowBackendSelector(true)}
               />
             )
           }

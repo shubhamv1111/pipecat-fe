@@ -14,50 +14,59 @@ export const AVAILABLE_TRANSPORTS: TransportType[] = [
 
 export const DEFAULT_TRANSPORT: TransportType = 'daily';
 
-const botStartUrl =
-  import.meta.env.VITE_BOT_START_URL || 'http://localhost:7860/start';
 const botStartPublicApiKey = import.meta.env.VITE_BOT_START_PUBLIC_API_KEY;
 
-if (!import.meta.env.VITE_BOT_START_URL) {
-  console.warn(
-    'VITE_BOT_START_URL not configured, using default: http://localhost:7860/start'
-  );
-}
-
-const dailyConfig: DailyConnectionEndpoint = {
-  endpoint: botStartUrl,
-  requestData: {
-    createDailyRoom: true,
-    dailyRoomProperties: { start_video_off: true },
-    transport: "daily",
-  },
+// Function to get the current backend URL (either from localStorage or env)
+export const getBackendUrl = (): string => {
+  // First check localStorage (user-selected backend)
+  const storedUrl = localStorage.getItem('backendUrl');
+  if (storedUrl) {
+    return storedUrl;
+  }
+  
+  // Fall back to environment variable or default
+  return import.meta.env.VITE_BOT_START_URL || 'http://localhost:7860/start';
 };
 
-if (botStartPublicApiKey) {
-  dailyConfig.headers = new Headers({
-    Authorization: `Bearer ${botStartPublicApiKey}`,
-  });
-}
+// Function to create transport config with a specific backend URL
+export const createTransportConfig = (
+  backendUrl: string
+): Record<TransportType, DailyConnectionEndpoint | APIRequest> => {
+  const dailyConfig: DailyConnectionEndpoint = {
+    endpoint: backendUrl,
+    requestData: {
+      createDailyRoom: true,
+      dailyRoomProperties: { start_video_off: true },
+      transport: "daily",
+    },
+  };
 
-const smallWebRTCConfig: APIRequest = {
-  endpoint: botStartUrl,
-  requestData: {
-    createDailyRoom: false,
-    enableDefaultIceServers: true,
-    transport: "webrtc",
-  },
+  if (botStartPublicApiKey) {
+    dailyConfig.headers = new Headers({
+      Authorization: `Bearer ${botStartPublicApiKey}`,
+    });
+  }
+
+  const smallWebRTCConfig: APIRequest = {
+    endpoint: backendUrl,
+    requestData: {
+      createDailyRoom: false,
+      enableDefaultIceServers: true,
+      transport: "webrtc",
+    },
+  };
+
+  if (botStartPublicApiKey) {
+    smallWebRTCConfig.headers = new Headers({
+      Authorization: `Bearer ${botStartPublicApiKey}`,
+    });
+  }
+
+  return {
+    daily: dailyConfig,
+    smallwebrtc: smallWebRTCConfig,
+  };
 };
 
-if (botStartPublicApiKey) {
-  smallWebRTCConfig.headers = new Headers({
-    Authorization: `Bearer ${botStartPublicApiKey}`,
-  });
-}
-
-export const TRANSPORT_CONFIG: Record<
-  TransportType,
-  DailyConnectionEndpoint | APIRequest
-> = {
-  daily: dailyConfig,
-  smallwebrtc: smallWebRTCConfig,
-};
+// Export the initial transport config
+export const TRANSPORT_CONFIG = createTransportConfig(getBackendUrl());
